@@ -1,0 +1,7 @@
+data/
+recordings/
+greetings/
+__pycache__/
+*.pyc
+.env
+*.db

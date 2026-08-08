@@ -1,0 +1,22 @@
+services:
+  sip-anrufbeantworter:
+    build: .
+    container_name: sip_anrufbeantworter
+    restart: unless-stopped
+    ports:
+      # Web UI / API
+      - "8107:8107"
+      # SIP signalling (pyVoIP listens here)
+      - "5080:5080/udp"
+      # RTP audio streams
+      - "10000-10100:10000-10100/udp"
+    volumes:
+      # Persistent data
+      - ./data:/app/data
+      - ./recordings:/app/recordings
+      - ./greetings:/app/greetings
+    environment:
+      - DATABASE_URL=sqlite:////app/data/sip_anrufbeantworter.db
+      - PYTHONUNBUFFERED=1
+    network_mode: host   # Recommended for SIP/RTP NAT traversal
+                         # Comment out and use 'ports:' above if host mode is unavailable
