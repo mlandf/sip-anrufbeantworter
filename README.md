@@ -64,19 +64,26 @@ app/
 - One or more SIP accounts (any provider: TNG, Sipgate, Deutsche Telekom, etc.)
 - An SMTP account for email notifications
 
-### 1. Clone / copy the project
+### 1. Clone the repository
 
 ```bash
-cd /path/to/sip_anrufbeantworter
+git clone https://github.com/mlandf/sip-anrufbeantworter.git
+cd sip-anrufbeantworter
 ```
 
-### 2. Start the container
+### 2. Build and start the container
+
+```bash
+docker-compose up -d --build
+```
+
+The first build takes ≈ 1–2 minutes. After that, start without `--build` unless you changed the code:
 
 ```bash
 docker-compose up -d
 ```
 
-The first start will build the image (≈ 1–2 min). The web UI becomes available at:
+The web UI becomes available at:
 
 ```
 http://localhost:8107
