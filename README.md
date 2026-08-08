@@ -183,8 +183,10 @@ Example response body:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/calls` | List calls (`?limit=N&line_id=N`) |
-| DELETE | `/api/calls/{id}` | Delete call log + recording |
-| GET | `/api/calls/{id}/recording` | Download/stream WAV |
+| DELETE | `/api/calls` | Delete all call logs and recordings |
+| DELETE | `/api/calls/{id}` | Delete one call log + recording |
+| DELETE | `/api/calls/{id}/recording` | Delete recording only, keep log entry |
+| GET | `/api/calls/{id}/recording` | Download/stream recording |
 | GET | `/api/status` | Aggregated SIP status |
 | POST | `/api/sip/restart` | Restart all lines |
 
@@ -210,7 +212,7 @@ Interactive API docs: `http://localhost:8107/docs`
 
 ## Configuration reference
 
-### Global SMTP settings (`/api/settings`)
+### Global settings (`/api/settings`)
 
 | Key | Default | Description |
 |-----|---------|-------------|
@@ -221,6 +223,7 @@ Interactive API docs: `http://localhost:8107/docs`
 | `smtp_username` | – | SMTP login username |
 | `smtp_password` | – | SMTP login password |
 | `email_from` | – | Sender address |
+| `call_retention` | `10` | Maximum number of call log entries to keep |
 
 ### Per-line settings (SipLine model)
 
@@ -283,6 +286,9 @@ pyVoIP delivers and expects raw PCM audio:
 - Ensure ffmpeg is installed (it is in the Dockerfile).
 - Verify the greeting file path is accessible inside the container.
 - Confirm the RTP port range for that line is reachable (use `network_mode: host` if NAT is a problem).
+
+### Recordings sound choppy or have gaps
+Some SIP providers use Voice Activity Detection (VAD) and suppress RTP packets during silence. The container sends `a=silenceSupp:off` in the SDP answer to request continuous packet delivery, but not all providers honour it. If you experience gaps, this is a provider-side behaviour and cannot be fully controlled from the client. The recording engine fills suppressed intervals with silence automatically.
 
 ### Emails not sending
 - Check SMTP settings in the **Einstellungen** tab.
@@ -384,6 +390,22 @@ services:
 ```
 
 In host mode the container binds directly to the host's network interfaces. Remove the `ports:` section when using this mode — it is ignored and causes a warning.
+
+---
+
+## Tested with
+
+| Provider | Codec | Notes |
+|----------|-------|-------|
+| TNG (tng.de) | G.711 A-law (PCMA) | Uses aggressive VAD; symmetric RTP required (RFC 4961) |
+
+**Provider compatibility notes:**
+
+- **Codec:** Most German VoIP providers send **G.711 A-law (PCMA, payload type 8)**. The container handles this automatically.
+- **Symmetric RTP:** Some providers (including TNG) ignore the SDP `m=audio` port and instead reply to the source port of the first RTP packet they receive. pyVoIP is patched to send from its listen port so that replies arrive on the correct port-forwarded socket.
+- **VAD / silence suppression:** Providers may suppress RTP packets during pauses in speech to save bandwidth. The container requests continuous delivery via `a=silenceSupp:off` in the SDP, but provider support varies. Suppressed intervals are filled with silence in the recording.
+
+The container should work with any standards-compliant SIP provider. If you have tested it with another provider, please open a PR to extend this table.
 
 ---
 
