@@ -67,39 +67,43 @@ app/
 
 ## Quick start
 
-### Prerequisites
-- Docker and Docker Compose installed
-- One or more SIP accounts (any provider: TNG, Sipgate, Deutsche Telekom, etc.)
-- An SMTP account for email notifications
+You only need Docker with Compose on a Linux host, a SIP account and an SMTP account. No clone, no build: the image is published for `linux/amd64` and `linux/arm64`.
 
-### 1. Clone the repository
+### 1. Create a `docker-compose.yml`
 
 ```bash
-git clone https://github.com/mlandf/sip-anrufbeantworter.git
-cd sip-anrufbeantworter
+mkdir sip-anrufbeantworter && cd sip-anrufbeantworter
 ```
 
-### 2. Start the container
+```yaml
+services:
+  sip-anrufbeantworter:
+    image: ghcr.io/mlandf/sip-anrufbeantworter:latest
+    container_name: sip_anrufbeantworter
+    restart: unless-stopped
+    network_mode: host        # needed for SIP/RTP behind NAT
+    volumes:
+      - ./data:/app/data
+      - ./recordings:/app/recordings
+      - ./greetings:/app/greetings
+```
 
-The image is published to the GitHub Container Registry for `linux/amd64` and `linux/arm64`, so nothing has to be built locally:
+### 2. Start it
 
 ```bash
-docker compose pull
 docker compose up -d
 ```
 
 To update later:
 
 ```bash
-git pull && docker compose pull && docker compose up -d
+docker compose pull && docker compose up -d
 ```
-
-To build from your own source instead: `docker compose up -d --build`.
 
 The web UI becomes available at:
 
 ```
-http://localhost:8107
+http://<docker-host>:8107
 ```
 
 ### 3. Configure SMTP (global)
@@ -300,7 +304,7 @@ pyVoIP delivers and expects raw PCM audio:
 ### A line shows "Offline" after saving
 - Check credentials in the **Leitungen** tab for that line.
 - Click **Neu verbinden** next to the line in the Nachrichten view.
-- View logs: `docker-compose logs -f`
+- View logs: `docker compose logs -f`
 
 ### No audio in recordings
 - Ensure ffmpeg is installed (it is in the Dockerfile).
@@ -318,14 +322,24 @@ Some SIP providers use Voice Activity Detection (VAD) and suppress RTP packets d
 
 ### Container logs
 ```bash
-docker-compose logs -f sip-anrufbeantworter
+docker compose logs -f sip-anrufbeantworter
 ```
 
 ### Reset database
 ```bash
-docker-compose down
+docker compose down
 rm data/sip_anrufbeantworter.db
-docker-compose up -d
+docker compose up -d
+```
+
+---
+
+## Building from source
+
+```bash
+git clone https://github.com/mlandf/sip-anrufbeantworter.git
+cd sip-anrufbeantworter
+docker compose up -d --build
 ```
 
 ---
