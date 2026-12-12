@@ -328,6 +328,16 @@ uvicorn app.main:app --reload --port 8107
 
 ---
 
+## Tests
+
+The tests use only the standard library and run inside the running container, with their own database, directories and ports (SIP 5180 on the host). They include a complete call against a fake provider and take about two minutes:
+
+```bash
+tests/run_in_container.sh user@docker-host
+```
+
+---
+
 ## Firewall and NAT
 
 ### Required open ports (inbound)
@@ -357,7 +367,7 @@ UDP 10200–10399 → RTP line 2
 
 ### Behind NAT / router
 
-If the container runs behind a home router or firewall you need port-forwarding rules that send the above UDP ports to the container host. The container itself always binds to `0.0.0.0`; it detects its public IP automatically via HTTPS (ipify.org) and advertises it in SIP/SDP headers.
+If the container runs behind a home router or firewall you need port-forwarding rules that send the above UDP ports to the container host. The container itself always binds to `0.0.0.0`; it detects its public IP automatically via HTTPS (ipify.org) and advertises it in SIP/SDP headers. The address is re-checked every 60 seconds; after a forced disconnect (new IP) all lines register again.
 
 **iptables example** (host-level, adjust interface and IP):
 

@@ -312,7 +312,7 @@ def _process_call(call, line_id: int) -> None:  # noqa: ANN001
         sip_client = call.phone.sip
         _gm = "genAnswer" if hasattr(sip_client, "genAnswer") else "gen_answer"
         _orig_ga = getattr(sip_client, _gm, None)
-        if _orig_ga:
+        if _orig_ga and not getattr(_orig_ga, "_no_silence_supp", False):
             def _ga_no_silence_supp(*args, **kwargs):
                 sdp = _orig_ga(*args, **kwargs)
                 if isinstance(sdp, str) and "m=audio" in sdp:
@@ -325,6 +325,7 @@ def _process_call(call, line_id: int) -> None:  # noqa: ANN001
                     sdp = "\r\n".join(out)
                     logger.info("SDP patched: a=silenceSupp:off added")
                 return sdp
+            _ga_no_silence_supp._no_silence_supp = True
             setattr(sip_client, _gm, _ga_no_silence_supp)
     except Exception as _e:
         logger.debug("silenceSupp SDP patch failed: %s", _e)

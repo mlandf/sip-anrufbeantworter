@@ -1,6 +1,7 @@
 """Send voicemail notification emails via SMTP with WAV attachment."""
 from __future__ import annotations
 
+import html
 import logging
 import smtplib
 import ssl
@@ -13,6 +14,9 @@ from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+# Without a timeout a stalled mail server blocks the call thread forever.
+SMTP_TIMEOUT = 30
 
 
 def _format_duration(seconds: float) -> str:
@@ -34,7 +38,7 @@ def _build_html(caller: str, timestamp: datetime, duration: float) -> str:
     <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
       <tr>
         <td style="padding: 8px 0; color: #666; width: 40%;">Anrufer:</td>
-        <td style="padding: 8px 0; font-weight: bold; color: #2c3e50;">{caller}</td>
+        <td style="padding: 8px 0; font-weight: bold; color: #2c3e50;">{html.escape(caller)}</td>
       </tr>
       <tr style="background: #f9f9f9;">
         <td style="padding: 8px 4px; color: #666;">Datum &amp; Uhrzeit:</td>
@@ -95,12 +99,12 @@ def _send_single(
 
     if use_ssl:
         context = ssl.create_default_context()
-        with smtplib.SMTP_SSL(smtp_host, smtp_port, context=context) as server:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=SMTP_TIMEOUT, context=context) as server:
             if smtp_user and smtp_pass:
                 server.login(smtp_user, smtp_pass)
             server.sendmail(from_addr, [to_addr], msg.as_bytes())
     else:
-        with smtplib.SMTP(smtp_host, smtp_port) as server:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=SMTP_TIMEOUT) as server:
             server.ehlo()
             if use_tls:
                 context = ssl.create_default_context()
@@ -138,7 +142,7 @@ def send_voicemail(
     if not recipients:
         raise ValueError("No email recipients provided.")
 
-    subject = subject_template.format(caller=caller)
+    subject = subject_template.replace("{caller}", caller)
     html_body = _build_html(caller, timestamp, duration)
     attachment = _build_attachment(recording_path)
 

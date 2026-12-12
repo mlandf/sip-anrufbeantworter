@@ -29,6 +29,8 @@ _threads: dict[int, threading.Thread] = {}
 _stop_events: dict[int, threading.Event] = {}
 _statuses: dict[int, dict] = {}
 _lock = threading.Lock()
+# Serialises start/stop/restart per line (IP watcher and API may race)
+_line_locks: dict[int, threading.RLock] = {}
 _start_time: float = time.time()
 
 # Public IP cache (shared across all lines that use auto-detection)
@@ -37,8 +39,13 @@ _public_ip_lock = threading.Lock()
 _ip_watcher_thread: Optional[threading.Thread] = None
 _ip_watcher_stop = threading.Event()
 
-# How often to re-check the public IP (seconds). Default 5 minutes.
-PUBLIC_IP_REFRESH_INTERVAL = 300
+# How often to re-check the public IP (seconds). After a forced disconnect the
+# line is unreachable until the new address has been noticed.
+PUBLIC_IP_REFRESH_INTERVAL = 60
+
+# pyVoIP renews the registration every 115 s. Without a successful renewal for
+# this long, the line is considered dead and gets reconnected.
+REGISTRATION_TIMEOUT = 300
 
 # Services queried in order; first successful response wins.
 IP_ECHO_URLS = [
@@ -80,8 +87,18 @@ def stop_all() -> None:
         stop_line(line_id)
 
 
+def _line_lock(line_id: int) -> threading.RLock:
+    with _lock:
+        return _line_locks.setdefault(line_id, threading.RLock())
+
+
 def start_line(line_id: int) -> None:
     """Start a single SIP line in a background thread."""
+    with _line_lock(line_id):
+        _start_line_locked(line_id)
+
+
+def _start_line_locked(line_id: int) -> None:
     stop_line(line_id)
 
     stop_ev = threading.Event()
@@ -109,21 +126,25 @@ def start_line(line_id: int) -> None:
 
 
 def stop_line(line_id: int) -> None:
-    """Stop a single SIP line."""
-    with _lock:
-        ev = _stop_events.pop(line_id, None)
-    if ev is not None:
-        ev.set()
-    _disconnect_line(line_id)
-    with _lock:
-        _threads.pop(line_id, None)
-    logger.info("SIP line %d stopped.", line_id)
+    """Stop a single SIP line and wait until its socket is released."""
+    with _line_lock(line_id):
+        with _lock:
+            ev = _stop_events.pop(line_id, None)
+            thread = _threads.pop(line_id, None)
+        if ev is not None:
+            ev.set()
+        if thread is not None:
+            thread.join(timeout=90)
+            if thread.is_alive():
+                logger.error("SIP line %d: thread did not stop within 90 s.", line_id)
+        logger.info("SIP line %d stopped.", line_id)
 
 
 def restart_line(line_id: int) -> None:
-    stop_line(line_id)
-    time.sleep(1)
-    start_line(line_id)
+    with _line_lock(line_id):
+        stop_line(line_id)
+        time.sleep(1)
+        start_line(line_id)
 
 
 def restart_all() -> None:
@@ -322,7 +343,6 @@ def _run_loop(line_id: int, stop_ev: threading.Event) -> None:
         if stop_ev.is_set():
             return
         logger.info("SIP line %d: attempting reconnect…", line_id)
-        _disconnect_line(line_id)
 
 
 def _patch_pyvoip_rtp_symmetric() -> None:
@@ -349,7 +369,12 @@ def _patch_pyvoip_rtp_symmetric() -> None:
     _orig_start = _rtp.RTPClient.start
 
     def _patched_start(self) -> None:
+        # pyVoIP calls start() again on a re-INVITE. A second transmitter thread
+        # would share the audio buffer and play the greeting at double speed.
+        if getattr(self, "_started", False):
+            return
         _orig_start(self)
+        self._started = True
         # Replace the unbound send-socket with the bound receive-socket so that
         # outbound packets leave from self.inPort, enabling symmetric-RTP peers.
         self.sout = self.sin
@@ -360,10 +385,137 @@ def _patch_pyvoip_rtp_symmetric() -> None:
     logger.info("pyVoIP RTPClient patched for symmetric RTP (sout=sin)")
 
 
+def _patch_pyvoip_invite_copies() -> None:
+    """
+    Monkey-patch pyVoIP 1.6.4: every further INVITE of a running call was treated
+    as a re-INVITE and redirected our audio to the address in its SDP.
+
+    TNG sends the initial INVITE twice (different branch and media port, no To
+    tag) but only uses the media leg we answered first, so the caller heard the
+    greeting for one second only. Only an INVITE with a To tag is a re-INVITE.
+    """
+    from pyVoIP.VoIP import VoIPCall
+
+    if getattr(VoIPCall, "_invite_patched", False):
+        return
+
+    _orig_renegotiate = VoIPCall.renegotiate
+
+    def _patched_renegotiate(self, request) -> None:  # noqa: ANN001
+        if request.headers["To"]["tag"]:
+            _orig_renegotiate(self, request)
+            return
+        if request.headers["Via"][0].get("branch") == self.request.headers["Via"][0].get("branch"):
+            # Retransmission: repeat the answer, keep the media destination.
+            response = self.sip.gen_answer(request, self.session_id, self.gen_ms(), self.sendmode)
+        else:
+            # Second copy of the same request (RFC 3261, 8.2.2.2).
+            response = self.sip.gen_busy(request).replace("486 Busy Here", "482 Loop Detected", 1)
+            logger.info("Rejected a second copy of the INVITE with 482")
+        self.sip.out.sendto(response.encode("utf8"), (self.phone.server, self.phone.port))
+
+    VoIPCall.renegotiate = _patched_renegotiate
+    VoIPCall._invite_patched = True
+
+
+def _patch_pyvoip_ok_tag() -> None:
+    """
+    Monkey-patch pyVoIP 1.6.4: the 200 OK for a BYE carried a new random To tag
+    instead of the dialog's, so TNG did not accept it and kept repeating the BYE.
+    """
+    import pyVoIP.SIP as _sip
+
+    if getattr(_sip.SIPClient, "_ok_tag_patched", False):
+        return
+
+    _orig_gen_ok = _sip.SIPClient.gen_ok
+
+    def _patched_gen_ok(self, request) -> str:  # noqa: ANN001
+        response = _orig_gen_ok(self, request)
+        to = request.headers["To"]
+        if to["tag"]:
+            line = f"\r\nTo: {to['raw']};tag="
+            head, rest = response.split(line, 1)
+            response = head + line + to["tag"] + rest[rest.index("\r\n"):]
+        return response
+
+    _sip.SIPClient.gen_ok = _patched_gen_ok
+    _sip.SIPClient._ok_tag_patched = True
+
+
+def _patch_pyvoip_registration() -> None:
+    """
+    Monkey-patch two lock/socket leaks in pyVoIP 1.6.4's SIPClient.
+
+    register() and deregister() acquire recvLock and do not release it when they
+    raise (e.g. DNS failure during the nightly reconnect of the router). A failed
+    renewal therefore ends registration for good, and the next stop() blocks
+    forever in deregister() without closing the SIP socket, so every reconnect
+    fails with "Address already in use".
+    """
+    import pyVoIP.SIP as _sip
+
+    if getattr(_sip.SIPClient, "_registration_patched", False):
+        return
+
+    _orig_register = _sip.SIPClient.register
+
+    def _release(client) -> None:
+        if client.recvLock.locked():
+            client.recvLock.release()
+
+    def _patched_register(self) -> bool:
+        try:
+            result = _orig_register(self)
+        except Exception as exc:
+            _release(self)
+            if self.registerThread is None:
+                raise  # initial registration: let phone.start() fail
+            # Renewal runs in a Timer thread: flag it for the line's watchdog.
+            self.registration_error = str(exc) or type(exc).__name__
+            logger.warning("SIP registration renewal failed: %s", self.registration_error)
+            return False
+        self.registered_at = time.monotonic()
+        self.registration_error = None
+        return result
+
+    def _patched_stop(self) -> None:
+        self.NSD = False
+        try:
+            if self.registerThread:
+                self.registerThread.cancel()
+                # pyVoIP may have leaked the lock elsewhere: never block on it.
+                if not self.recvLock.acquire(timeout=10):
+                    logger.warning("SIP lock stuck — releasing it to deregister")
+                _release(self)
+                self.deregister()
+        except Exception as exc:
+            _release(self)
+            logger.warning("SIP deregistration failed: %s", exc)
+        finally:
+            self._close_sockets()
+
+    _sip.SIPClient.register = _patched_register
+    _sip.SIPClient.stop = _patched_stop
+    _sip.SIPClient._registration_patched = True
+
+
+def _check_registration(phone) -> None:
+    """Raise if the phone's registration is no longer being renewed."""
+    sip = phone.sip
+    if sip.registration_error:
+        raise RuntimeError(f"Registration lost: {sip.registration_error}")
+    if time.monotonic() - sip.registered_at > REGISTRATION_TIMEOUT:
+        raise RuntimeError("Registration lost: no successful renewal")
+
+
 def _connect_line(line_id: int, stop_ev: threading.Event) -> None:
     from pyVoIP.VoIP import VoIPPhone  # type: ignore
 
     _patch_pyvoip_rtp_symmetric()
+    _patch_pyvoip_registration()
+    _patch_pyvoip_invite_copies()
+    _patch_pyvoip_ok_tag()
 
     from app.db.database import SessionLocal
     from app.db.models import SipLine
@@ -424,50 +576,55 @@ def _connect_line(line_id: int, stop_ev: threading.Event) -> None:
         rtpPortHigh=rtp_high,
     )
     phone.start()
-    if advertised_ip and advertised_ip != "0.0.0.0":
-        phone.sip.myIP = advertised_ip
-        logger.debug("SIP line %d: patched sip.myIP to %s after start", line_id, advertised_ip)
+    # This thread owns the phone: it must be stopped however we leave.
+    try:
+        if advertised_ip and advertised_ip != "0.0.0.0":
+            phone.sip.myIP = advertised_ip
+            logger.debug("SIP line %d: patched sip.myIP to %s after start", line_id, advertised_ip)
 
+        with _lock:
+            _phones[line_id] = phone
+            if line_id in _statuses:
+                _statuses[line_id]["registered"] = True
+                _statuses[line_id]["error"] = None
+                _statuses[line_id]["server"] = f"{server}:{port}"
+                _statuses[line_id]["username"] = username
+                _statuses[line_id]["since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+        logger.info("SIP line %d registered as %s@%s (SDP-IP=%s)", line_id, username, server, advertised_ip)
+
+        # Send RFC 5626 double-CRLF keepalives to keep the NAT/firewall state alive.
+        # Without this, the stateful firewall drops the UDP session after ~30 s of
+        # inactivity and TNG can no longer reach our SIP port with OPTIONS or INVITEs.
+        KEEPALIVE_INTERVAL = 25  # seconds — must be shorter than the firewall UDP timeout
+        last_keepalive = 0.0
+
+        while not stop_ev.is_set():
+            now = time.time()
+            if now - last_keepalive >= KEEPALIVE_INTERVAL:
+                try:
+                    phone.sip.out.sendto(b"\r\n\r\n", (server, port))
+                    logger.debug("SIP line %d: sent keepalive to %s:%d", line_id, server, port)
+                except Exception as exc:
+                    logger.debug("SIP line %d: keepalive error: %s", line_id, exc)
+                last_keepalive = now
+            _check_registration(phone)
+            stop_ev.wait(1)
+    finally:
+        _disconnect_line(line_id, phone)
+
+
+def _disconnect_line(line_id: int, phone) -> None:  # noqa: ANN001
     with _lock:
-        _phones[line_id] = phone
-        if line_id in _statuses:
-            _statuses[line_id]["registered"] = True
-            _statuses[line_id]["error"] = None
-            _statuses[line_id]["server"] = f"{server}:{port}"
-            _statuses[line_id]["username"] = username
-            _statuses[line_id]["since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-    logger.info("SIP line %d registered as %s@%s (SDP-IP=%s)", line_id, username, server, advertised_ip)
-
-    # Send RFC 5626 double-CRLF keepalives to keep the NAT/firewall state alive.
-    # Without this, the stateful firewall drops the UDP session after ~30 s of
-    # inactivity and TNG can no longer reach our SIP port with OPTIONS or INVITEs.
-    KEEPALIVE_INTERVAL = 25  # seconds — must be shorter than the firewall UDP timeout
-    last_keepalive = 0.0
-
-    while not stop_ev.is_set():
-        now = time.time()
-        if now - last_keepalive >= KEEPALIVE_INTERVAL:
-            try:
-                phone.sip.out.sendto(b"\r\n\r\n", (server, port))
-                logger.debug("SIP line %d: sent keepalive to %s:%d", line_id, server, port)
-            except Exception as exc:
-                logger.debug("SIP line %d: keepalive error: %s", line_id, exc)
-            last_keepalive = now
-        time.sleep(1)
-
-
-def _disconnect_line(line_id: int) -> None:
-    with _lock:
-        phone = _phones.pop(line_id, None)
+        if _phones.get(line_id) is phone:
+            del _phones[line_id]
         if line_id in _statuses:
             _statuses[line_id]["registered"] = False
 
-    if phone is not None:
-        try:
-            phone.stop()
-        except Exception as exc:
-            logger.debug("Error stopping phone for line %d: %s", line_id, exc)
+    try:
+        phone.stop()
+    except Exception as exc:
+        logger.warning("Error stopping phone for line %d: %s", line_id, exc)
 
 
 # ── backwards-compat shims ────────────────────────────────────────────────────
