@@ -1,499 +1,214 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIP Anrufbeantworter</title>
-  <style>
-    /* ── Reset & base ──────────────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --bg:       #0f1117;
-      --surface:  #1a1d27;
-      --surface2: #222637;
-      --border:   #2e3347;
-      --accent:   #4f8ef7;
-      --accent2:  #38bdf8;
-      --success:  #22c55e;
-      --danger:   #ef4444;
-      --warning:  #f59e0b;
-      --text:     #e2e8f0;
-      --text-dim: #8892a4;
-      --radius:   8px;
-    }
-    html, body { height: 100%; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      font-size: 14px;
-      line-height: 1.6;
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anrufbeantworter</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234453e6'/%3E%3Cpath d='M7 6h3l1.5 3.5L10 11a8 8 0 003 3l1.500-1.500L18 14v3a1 1 0 01-1 1A11 11 0 016 7a1 1 0 011-1z' fill='white'/%3E%3C/svg%3E">
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') || '';</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --surface:#fff; --sunken:#eef0f4; --ink:#171b26; --muted:#646d82; --line:#e3e6ec;
+  --accent:#4453e6; --accent-ink:#fff; --accent-soft:#eceefd; --ok:#0f8a4b; --bad:#c9302c; --warn:#a66300;
+  --wave:#c3c8d6; --shadow:0 1px 2px rgba(23,27,38,.06),0 8px 24px -16px rgba(23,27,38,.25);
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme=light]){
+  color-scheme:dark;
+  --bg:#12141b; --surface:#1a1d27; --sunken:#222632; --ink:#eceef4; --muted:#98a0b5; --line:#2a2f3d;
+  --accent:#8b96ff; --accent-ink:#10122a; --accent-soft:#252a4a; --ok:#41c985; --bad:#ff7a72; --warn:#f0b04d;
+  --wave:#434a5e; --shadow:none;
+}}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#12141b; --surface:#1a1d27; --sunken:#222632; --ink:#eceef4; --muted:#98a0b5; --line:#2a2f3d;
+  --accent:#8b96ff; --accent-ink:#10122a; --accent-soft:#252a4a; --ok:#41c985; --bad:#ff7a72; --warn:#f0b04d;
+  --wave:#434a5e; --shadow:none;
+}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-    /* ── Layout ────────────────────────────────────────────────────────────── */
-    header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      height: 56px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
-    header h1 span { color: var(--accent); }
-    .header-status {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 13px;
-      color: var(--text-dim);
-    }
-    .status-badge { display: flex; align-items: center; gap: 6px; }
-    .status-dot {
-      width: 9px; height: 9px;
-      border-radius: 50%;
-      background: var(--danger);
-      flex-shrink: 0;
-    }
-    .status-dot.connected { background: var(--success); }
+/* shell */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:650;letter-spacing:-.01em}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--muted);padding:9px 10px;border-radius:9px;cursor:pointer;text-align:left;font-weight:500}
+nav button:hover{color:var(--ink);background:var(--sunken)}
+nav button.active{color:var(--ink);background:var(--surface);box-shadow:var(--shadow),0 0 0 1px var(--line)}
+nav button.active svg{color:var(--accent)}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 8px;font-size:13px;color:var(--muted)}
+.status-badge{display:flex;align-items:center;gap:8px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+.status-dot.connected{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
+main{padding:34px 40px 80px;width:100%;max-width:900px}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.page-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-bottom:22px}
+h1{font-size:28px;font-weight:680;letter-spacing:-.025em;line-height:1.2;margin-right:auto}
+h2{font-size:16px;font-weight:650;letter-spacing:-.01em}
 
-    nav {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      padding: 0 24px;
-      gap: 4px;
-    }
-    nav button {
-      background: none; border: none; cursor: pointer;
-      color: var(--text-dim);
-      padding: 12px 18px;
-      font-size: 14px;
-      font-weight: 500;
-      border-bottom: 2px solid transparent;
-      transition: color .15s, border-color .15s;
-    }
-    nav button.active, nav button:hover { color: var(--text); }
-    nav button.active { border-bottom-color: var(--accent); }
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:14px;font-weight:550;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.08)}
+.btn-quiet{background:none;border-color:transparent;color:var(--muted)}
+.btn-quiet:hover{color:var(--ink);background:var(--sunken);border-color:transparent}
+.btn-quiet.danger:hover{color:var(--bad)}
+.btn-icon{width:36px;padding:0}
 
-    main {
-      flex: 1;
-      padding: 28px 24px;
-      max-width: 1200px;
-      width: 100%;
-      margin: 0 auto;
-    }
+/* line strip */
+.lines-strip{display:flex;flex-direction:column;gap:8px;margin-bottom:28px}
+.line-row{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.line-row .who{min-width:0;margin-right:auto}
+.line-row b{font-weight:600}
+.line-row small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.line-row.down{border-color:var(--bad)}
+.line-row.down small{color:var(--bad)}
 
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+/* messages */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.chip{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 14px;font-size:13px;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.day{font-size:13px;font-weight:600;color:var(--muted);margin:22px 2px 8px}
+.msg{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 18px 12px;margin-bottom:10px;box-shadow:var(--shadow)}
+.msg-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.caller{font-size:21px;font-weight:640;letter-spacing:-.01em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.new-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);align-self:center}
+.when{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.player{display:flex;align-items:center;gap:14px;margin:14px 0 8px}
+.play{width:46px;height:46px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;display:grid;place-items:center;flex:none}
+.play svg{fill:currentColor;stroke:none;width:20px;height:20px}
+.wave{flex:1;min-width:0;height:44px;display:flex;align-items:center;gap:2px;cursor:pointer;touch-action:none}
+.wave i{flex:1;min-width:1px;height:12%;border-radius:2px;background:var(--wave)}
+.wave i.done{background:var(--accent)}
+.clock{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.msg-foot{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.meta{margin-right:auto;font-size:13px;color:var(--muted)}
+.meta .bad{color:var(--bad)}
+.msg.silent{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;background:none;box-shadow:none;flex-wrap:wrap}
+.msg.silent .caller{font-size:16px}
+.msg.silent .meta{margin-right:auto}
+.msg.silent .when{margin:0}
+.list-foot{display:flex;justify-content:flex-end;margin-top:14px}
+.empty-state{text-align:center;color:var(--muted);padding:56px 20px;border:1px dashed var(--line);border-radius:16px}
+.empty-state strong{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.empty-state .btn{margin-top:16px}
 
-    /* ── Cards ─────────────────────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      margin-bottom: 20px;
-    }
-    .card h2 {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 18px;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .card h2 .icon { font-size: 18px; }
+/* panels and forms */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{margin-bottom:16px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.form-group{display:flex;flex-direction:column;gap:6px;min-width:0}
+.form-group>label{font-size:13px;font-weight:550}
+.form-group input:not([type=checkbox]),.form-group select,.form-group textarea{width:100%;min-height:40px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);outline:3px solid var(--accent-soft);outline-offset:0}
+.form-group textarea{resize:vertical;min-height:76px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin-right:8px;vertical-align:-3px}
+.helper,.form-group small{font-size:12px;color:var(--muted)}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:44px!important}
+.pw-toggle{position:absolute;right:4px;top:50%;translate:0 -50%;border:0;background:none;color:var(--muted);cursor:pointer;width:34px;height:32px;display:grid;place-items:center}
+.section-title{grid-column:1/-1;font-weight:650;margin-top:14px;padding-top:18px;border-top:1px solid var(--line)}
+.section-title:first-child{margin:0;padding:0;border:0}
+details{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:650;padding:4px 0}
+details>.form-grid{margin-top:14px}
+.form-actions{margin-top:22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.form-msg{font-size:13px}.form-msg.ok{color:var(--ok)}.form-msg.err{color:var(--bad)}
 
-    /* ── Line status cards ──────────────────────────────────────────────────── */
-    .lines-status-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .line-status-card {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-    }
-    .line-status-card.registered { border-color: rgba(34,197,94,.3); }
-    .line-status-card .lsc-header {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
-    }
-    .line-status-card .lsc-name { font-weight: 600; flex: 1; }
-    .line-status-card .lsc-info { color: var(--text-dim); font-size: 12px; margin-bottom: 8px; }
-    .line-status-card .lsc-actions { display: flex; gap: 6px; }
+/* lines and greetings */
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 14px 18px;margin-bottom:10px;box-shadow:var(--shadow)}
+.row .who{margin-right:auto;min-width:160px;flex:1}
+.row b{display:block;font-weight:600;overflow-wrap:anywhere}
+.row small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pill{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--sunken);color:var(--muted)}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}
+.row audio{height:36px;max-width:240px}
+.upload-area{border:1.5px dashed var(--line);border-radius:16px;padding:30px;text-align:center;cursor:pointer;color:var(--muted);margin-bottom:10px;background:var(--surface);width:100%}
+.upload-area strong{display:block;color:var(--ink)}
+.upload-area:hover,.upload-area.drag-over{border-color:var(--accent);background:var(--accent-soft)}
 
-    /* ── Dashboard stats ────────────────────────────────────────────────────── */
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .stat-box {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-    }
-    .stat-box .label { color: var(--text-dim); font-size: 12px; margin-bottom: 6px; }
-    .stat-box .value { font-size: 22px; font-weight: 700; }
+/* sheet and toast */
+.modal-backdrop{position:fixed;inset:0;background:rgba(10,12,20,.5);z-index:50;display:flex;justify-content:flex-end}
+.modal-backdrop.hidden{display:none}
+.modal{background:var(--surface);width:min(640px,100%);height:100%;overflow-y:auto;padding:0 28px 28px;animation:slide .22s ease-out}
+@keyframes slide{from{translate:40px 0;opacity:0}}
+.modal-header{display:flex;align-items:center;gap:12px;position:sticky;top:0;background:var(--surface);padding:20px 0 14px;z-index:1}
+.modal-title{font-size:20px;font-weight:660;margin-right:auto}
+#toast{position:fixed;left:50%;bottom:28px;translate:-50% 12px;background:var(--ink);color:var(--bg);border-radius:11px;padding:11px 18px;font-size:14px;width:max-content;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s,translate .2s;z-index:100}
+#toast.show{opacity:1;translate:-50% 0}
+#toast.err{background:var(--bad);color:#fff}
 
-    /* ── Table ──────────────────────────────────────────────────────────────── */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td {
-      padding: 10px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    th { color: var(--text-dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: var(--surface2); }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .badge-green  { background: rgba(34,197,94,.15);  color: var(--success); }
-    .badge-red    { background: rgba(239,68,68,.15);   color: var(--danger);  }
-    .badge-yellow { background: rgba(245,158,11,.15);  color: var(--warning); }
-    .badge-dim    { background: var(--surface2); color: var(--text-dim); }
-    .badge-blue   { background: rgba(79,142,247,.15);  color: var(--accent); }
-
-    /* ── Buttons ────────────────────────────────────────────────────────────── */
-    .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 16px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 500;
-      transition: opacity .15s;
-    }
-    .btn:hover { opacity: .85; }
-    .btn:active { opacity: .7; }
-    .btn-primary   { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .btn-danger    { background: var(--danger);  color: #fff; border-color: var(--danger); }
-    .btn-ghost     { background: var(--surface2); color: var(--text); border-color: var(--border); }
-    .btn-success   { background: var(--success); color: #fff; border-color: var(--success); }
-    .btn-sm        { padding: 4px 10px; font-size: 12px; }
-    .btn-icon      { padding: 6px 8px; font-size: 15px; }
-
-    /* ── Forms ──────────────────────────────────────────────────────────────── */
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    .form-group { display: flex; flex-direction: column; gap: 6px; }
-    .form-group label { font-size: 12px; color: var(--text-dim); font-weight: 500; }
-    .form-group input,
-    .form-group select,
-    .form-group textarea {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: var(--text);
-      padding: 8px 12px;
-      font-size: 14px;
-      outline: none;
-      transition: border-color .15s;
-      width: 100%;
-      font-family: inherit;
-    }
-    .form-group input:focus,
-    .form-group select:focus,
-    .form-group textarea:focus { border-color: var(--accent); }
-    .form-group input[type="checkbox"] { width: auto; cursor: pointer; }
-    .form-group textarea { resize: vertical; min-height: 72px; }
-    .form-group .helper { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
-    .pw-wrap { position: relative; }
-    .pw-wrap input { padding-right: 36px; }
-    .pw-toggle {
-      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-      background: none; border: none; cursor: pointer; color: var(--text-dim);
-      font-size: 15px; padding: 2px;
-    }
-    .section-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--accent2);
-      margin: 24px 0 12px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--border);
-      grid-column: 1 / -1;
-    }
-    .form-actions { margin-top: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .form-msg { font-size: 13px; }
-    .form-msg.ok  { color: var(--success); }
-    .form-msg.err { color: var(--danger);  }
-
-    /* ── Line cards (Leitungen tab) ─────────────────────────────────────────── */
-    .line-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin-bottom: 12px;
-      overflow: hidden;
-    }
-    .line-card-header {
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .line-card-header:hover { background: var(--surface2); }
-    .line-card-title { font-weight: 600; font-size: 15px; flex: 1; }
-    .line-card-meta { color: var(--text-dim); font-size: 12px; }
-    .line-card-actions { display: flex; gap: 6px; }
-    .line-card-body {
-      border-top: 1px solid var(--border);
-      padding: 24px;
-      display: none;
-    }
-    .line-card-body.open { display: block; }
-
-    /* ── Modal ──────────────────────────────────────────────────────────────── */
-    .modal-backdrop {
-      position: fixed; inset: 0;
-      background: rgba(0,0,0,.6);
-      z-index: 50;
-      display: flex; align-items: center; justify-content: center;
-      padding: 20px;
-    }
-    .modal-backdrop.hidden { display: none; }
-    .modal {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      width: 100%;
-      max-width: 700px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 28px;
-    }
-    .modal-header {
-      display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
-    }
-    .modal-title { font-size: 16px; font-weight: 600; flex: 1; }
-    .modal-close {
-      background: none; border: none; cursor: pointer;
-      color: var(--text-dim); font-size: 20px; padding: 4px;
-    }
-
-    /* ── Greetings ──────────────────────────────────────────────────────────── */
-    .upload-area {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius);
-      padding: 32px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color .15s, background .15s;
-      margin-bottom: 20px;
-    }
-    .upload-area:hover, .upload-area.drag-over {
-      border-color: var(--accent);
-      background: rgba(79,142,247,.05);
-    }
-    .upload-area .icon { font-size: 36px; margin-bottom: 8px; }
-    .upload-area p { color: var(--text-dim); font-size: 13px; }
-    .upload-area strong { color: var(--text); }
-
-    .greeting-list { display: flex; flex-direction: column; gap: 10px; }
-    .greeting-item {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .greeting-item .fname { flex: 1; font-weight: 500; min-width: 120px; }
-    .greeting-item .fsize { color: var(--text-dim); font-size: 12px; }
-    .greeting-item .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    /* ── Alerts / toasts ────────────────────────────────────────────────────── */
-    #toast {
-      position: fixed; bottom: 24px; right: 24px;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 20px;
-      font-size: 13px;
-      max-width: 320px;
-      box-shadow: 0 4px 24px rgba(0,0,0,.4);
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity .25s, transform .25s;
-      pointer-events: none;
-      z-index: 100;
-    }
-    #toast.show { opacity: 1; transform: none; pointer-events: auto; }
-    #toast.ok  { border-left: 3px solid var(--success); }
-    #toast.err { border-left: 3px solid var(--danger);  }
-
-    /* ── Filter bar ─────────────────────────────────────────────────────────── */
-    .filter-bar {
-      display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;
-    }
-    .filter-bar select {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: var(--text);
-      padding: 6px 10px;
-      font-size: 13px;
-      outline: none;
-    }
-
-    /* ── Misc ───────────────────────────────────────────────────────────────── */
-    .empty-state { text-align: center; color: var(--text-dim); padding: 40px; }
-    .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
-    audio { width: 100%; max-width: 320px; }
-    .spinner {
-      display: inline-block; width: 14px; height: 14px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin .6s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .flex-gap { display: flex; gap: 10px; flex-wrap: wrap; }
-
-    /* responsive */
-    @media (max-width: 600px) {
-      main { padding: 16px; }
-      header { padding: 0 16px; }
-      nav { padding: 0 8px; }
-      nav button { padding: 12px 10px; font-size: 12px; }
-    }
-  </style>
+@media (max-width:760px){
+  .app{display:block}
+  aside{position:static;height:auto;border:0;flex-direction:row;align-items:center;justify-content:space-between;padding:14px 16px 0}
+  .side-foot{margin:0;flex-direction:row;align-items:center}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;flex-direction:row;background:var(--surface);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  nav button{flex:1;flex-direction:column;gap:3px;font-size:11px;align-items:center;padding:6px 2px}
+  nav button.active{box-shadow:none;background:var(--accent-soft)}
+  main{padding:20px 16px 110px}
+  h1{font-size:25px}
+  .card{padding:18px}
+  .modal{padding:0 16px 24px}
+  #toast{bottom:88px}
+  .wave{gap:1px}
+  .msg-foot .meta{flex-basis:100%;margin:2px 0}
+  .msg-foot a[href^="tel:"]{margin-left:-12px;margin-right:auto}
+  .msg-foot .meta+.btn-icon{margin-left:auto}
+  .msg.silent{padding:12px 10px 8px 16px;gap:4px 10px}
+  .msg.silent .meta{flex-basis:100%;order:2;margin:0}
+  .msg.silent .when{margin-left:auto}
+  .msg.silent .btn{order:3}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-
-<header>
-  <div style="font-size:22px">☎️</div>
-  <h1>SIP <span>Anrufbeantworter</span></h1>
-  <div class="header-status">
-    <div class="status-badge">
-      <div class="status-dot" id="sip-dot"></div>
-      <span id="sip-label">Nicht verbunden</span>
-    </div>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol><symbol id="i-lines" viewBox="0 0 24 24"><path d="M12 12v9M8.5 8.5a5 5 0 017 0M5.5 5.5a9 9 0 0113 0"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-.6 4M20 5v6h-6"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></symbol></svg>
+<div class="app">
+<aside>
+  <div class="brand"><i><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></i>Anrufbeantworter</div>
+  <nav><button type="button" data-tab="dashboard" class=active><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg><span>Nachrichten</span></button><button type="button" data-tab="lines"><svg class="i" aria-hidden="true"><use href="#i-lines"/></svg><span>Leitungen</span></button><button type="button" data-tab="greetings"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Ansagen</span></button><button type="button" data-tab="settings"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg><span>E-Mail</span></button></nav>
+  <div class="side-foot">
+    <div class="status-badge"><span class="status-dot" id="sip-dot"></span><span id="sip-label">Verbindet …</span></div>
+    <button class="btn btn-quiet btn-icon" onclick="toggleTheme()" aria-label="Hell oder dunkel" title="Hell oder dunkel"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg></button>
   </div>
-</header>
-
-<nav>
-  <button class="active" data-tab="dashboard">📊 Dashboard</button>
-  <button data-tab="lines">📡 Leitungen</button>
-  <button data-tab="settings">⚙️ Einstellungen</button>
-  <button data-tab="greetings">🎙️ Ansagen</button>
-</nav>
+</aside>
 
 <main>
+  <section class="tab-panel active" id="tab-dashboard">
+    <div class="page-head"><h1>Nachrichten</h1><span class="pill" id="new-count"></span></div>
+    <div class="lines-strip" id="line-status-grid"></div>
+    <div class="filters" id="line-filter"></div>
+    <div id="calls-body"></div>
+    <div class="list-foot"><button class="btn btn-quiet danger" id="delete-all" onclick="deleteAllCalls()" hidden><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Alle löschen</button></div>
+  </section>
 
-  <!-- ── DASHBOARD ──────────────────────────────────────────────────────── -->
-  <div class="tab-panel active" id="tab-dashboard">
+  <section class="tab-panel" id="tab-lines">
+    <div class="page-head"><h1>Leitungen</h1><button class="btn btn-primary" onclick="openNewLineModal()">Neue Leitung</button></div>
+    <div id="lines-list"></div>
+  </section>
 
-    <!-- Per-line status cards -->
-    <div class="lines-status-grid" id="line-status-grid">
-      <!-- populated by JS -->
-    </div>
+  <section class="tab-panel" id="tab-greetings">
+    <div class="page-head"><h1>Ansagen</h1></div>
+    <button type="button" class="upload-area" id="upload-area" onclick="$('file-input').click()">
+      <strong>Ansage hochladen</strong>Datei hier ablegen oder klicken. WAV oder MP3.
+    </button>
+    <input type="file" id="file-input" accept=".wav,.mp3,.pcm,.ulaw,.mulaw" hidden onchange="uploadGreeting(this)">
+    <div id="upload-msg" class="form-msg" style="margin-bottom:12px"></div>
+    <div id="greetings-list"></div>
+  </section>
 
-    <div class="stats-row">
-      <div class="stat-box">
-        <div class="label">Leitungen online</div>
-        <div class="value" id="stat-lines">–</div>
-      </div>
-      <div class="stat-box">
-        <div class="label">Anrufe gesamt</div>
-        <div class="value" id="stat-total">–</div>
-      </div>
-      <div class="stat-box">
-        <div class="label">Mit Aufnahme</div>
-        <div class="value" id="stat-recordings">–</div>
-      </div>
-      <div class="stat-box">
-        <div class="label">E-Mails versendet</div>
-        <div class="value" id="stat-emails">–</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>
-        <span class="icon">📋</span> Anrufprotokoll
-        <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="loadCalls()">↺ Aktualisieren</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteAllCalls()">&#x1F5D1; Alle löschen</button>
-        <button class="btn btn-primary btn-sm" onclick="restartAllSip()">Alle neu verbinden</button>
-      </h2>
-      <div class="filter-bar">
-        <label style="color:var(--text-dim);font-size:12px">Leitung:</label>
-        <select id="line-filter" onchange="renderCalls()">
-          <option value="">Alle Leitungen</option>
-        </select>
-      </div>
-      <div class="table-wrap">
-        <table id="calls-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Anrufer</th>
-              <th>Leitung</th>
-              <th>Zeitpunkt</th>
-              <th>Dauer</th>
-              <th>Aufnahme</th>
-              <th>E-Mail</th>
-              <th>Aktionen</th>
-            </tr>
-          </thead>
-          <tbody id="calls-body">
-            <tr><td colspan="8"><div class="empty-state"><div class="spinner"></div></div></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </div><!-- /dashboard -->
-
-  <!-- ── LEITUNGEN ──────────────────────────────────────────────────────── -->
-  <div class="tab-panel" id="tab-lines">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-      <h2 style="font-size:16px;font-weight:600">SIP-Leitungen</h2>
-      <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openNewLineModal()">+ Neue Leitung</button>
-    </div>
-    <div id="lines-list">
-      <div class="empty-state"><div class="spinner"></div></div>
-    </div>
-  </div><!-- /lines -->
-
-  <!-- ── SETTINGS ───────────────────────────────────────────────────────── -->
-  <div class="tab-panel" id="tab-settings">
-    <div class="card">
-      <h2><span class="icon">📧</span> SMTP-Einstellungen</h2>
-      <form id="settings-form" onsubmit="saveSettings(event)">
+  <section class="tab-panel" id="tab-settings">
+    <div class="page-head"><h1>E-Mail und Speicher</h1></div>
+    <div class="card"><form id="settings-form" onsubmit="saveSettings(event)">
         <div class="form-grid">
 
-          <div class="section-title">E-Mail (SMTP)</div>
+          <div class="section-title">E-Mail-Versand</div>
 
           <div class="form-group">
             <label>SMTP-Host</label>
@@ -525,7 +240,7 @@
             <label>SMTP-Passwort</label>
             <div class="pw-wrap">
               <input type="password" name="smtp_password" id="smtp_password" placeholder="••••••••">
-              <button type="button" class="pw-toggle" onclick="togglePw('smtp_password',this)">👁</button>
+              <button type="button" class="pw-toggle" onclick="togglePw('smtp_password',this)" aria-label="Passwort anzeigen"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -533,52 +248,29 @@
             <input type="email" name="email_from" placeholder="anrufbeantworter@example.com">
           </div>
 
-          <div class="section-title">Anruf-Protokoll</div>
+          <div class="section-title">Speicher</div>
 
           <div class="form-group">
-            <label>Maximale Voicemails speichern</label>
+            <label>So viele Anrufe aufbewahren</label>
             <input type="number" name="call_retention" min="1" max="500" placeholder="10">
           </div>
 
         </div><!-- /form-grid -->
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">💾 Einstellungen speichern</button>
+          <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
           <span id="settings-msg" class="form-msg"></span>
         </div>
-      </form>
-    </div>
-  </div><!-- /settings -->
-
-  <!-- ── GREETINGS ──────────────────────────────────────────────────────── -->
-  <div class="tab-panel" id="tab-greetings">
-    <div class="card">
-      <h2><span class="icon">🎙️</span> Ansage hochladen</h2>
-      <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
-        <div class="icon">📁</div>
-        <p><strong>Klicken oder Datei ablegen</strong></p>
-        <p>WAV oder MP3, max. 10 MB</p>
-      </div>
-      <input type="file" id="file-input" accept=".wav,.mp3,.pcm,.ulaw,.mulaw" style="display:none" onchange="uploadGreeting(this)">
-      <div id="upload-msg" class="form-msg" style="margin-bottom:12px"></div>
-    </div>
-
-    <div class="card">
-      <h2><span class="icon">📂</span> Gespeicherte Ansagen</h2>
-      <div id="greetings-list" class="greeting-list">
-        <div class="empty-state"><div class="spinner"></div></div>
-      </div>
-    </div>
-  </div><!-- /greetings -->
-
+      </form></div>
+  </section>
 </main>
+</div>
 
-<!-- ── LINE MODAL ──────────────────────────────────────────────────────────── -->
 <div class="modal-backdrop hidden" id="line-modal-backdrop" onclick="handleBackdropClick(event)">
-  <div class="modal" id="line-modal">
+  <div class="modal" id="line-modal" role="dialog" aria-modal="true" aria-labelledby="line-modal-title">
     <div class="modal-header">
       <span class="modal-title" id="line-modal-title">Neue Leitung</span>
-      <button class="modal-close" onclick="closeLineModal()">✕</button>
+      <button type="button" class="btn btn-quiet btn-icon" onclick="closeLineModal()" aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <form id="line-form" onsubmit="saveLineForm(event)">
       <input type="hidden" id="line-form-id">
@@ -605,16 +297,56 @@
           <label>SIP-Passwort</label>
           <div class="pw-wrap">
             <input type="password" name="sip_password" id="lf-sip-pw" placeholder="••••••••">
-            <button type="button" class="pw-toggle" onclick="togglePw('lf-sip-pw',this)">👁</button>
+            <button type="button" class="pw-toggle" onclick="togglePw('lf-sip-pw',this)" aria-label="Passwort anzeigen"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
           </div>
-        </div>
-        <div class="form-group">
-          <label>Anzeigename</label>
-          <input type="text" name="sip_display_name" placeholder="Anrufbeantworter">
         </div>
         <div class="form-group">
           <label>SIP-Domain</label>
           <input type="text" name="sip_domain" placeholder="sip.provider.de">
+        </div>
+        <div class="section-title">Anrufbeantworter</div>
+        <div class="form-group">
+          <label>Ansage-Datei</label>
+          <select name="greeting_file" id="lf-greeting-file">
+            <option value="">– keine –</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nachricht aufnehmen</label>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+            <input type="checkbox" name="recording_enabled" id="lf-recording-enabled" checked>
+            Nach dem Piepton aufnehmen
+          </label>
+        </div>
+        <div class="form-group">
+          <label>Klingelwartezeit (s)</label>
+          <input type="number" name="ring_timeout" placeholder="30" value="30">
+        </div>
+        <div class="form-group">
+          <label>Max. Aufnahmedauer (s)</label>
+          <input type="number" name="max_recording_duration" placeholder="120" value="120">
+        </div>
+        <div class="form-group">
+          <label>Stille-Timeout (s)</label>
+          <input type="number" name="silence_timeout" placeholder="5" value="5">
+        </div>
+
+        <div class="section-title">E-Mail Benachrichtigung</div>
+        <div class="form-group" style="grid-column: 1 / -1">
+          <label>Empfänger</label>
+          <textarea name="email_to" placeholder="foo@example.com, bar@example.com"></textarea>
+          <span class="helper">Kommagetrennte E-Mail-Adressen – jeder Empfänger erhält eine separate E-Mail.</span>
+        </div>
+        <div class="form-group" style="grid-column: 1 / -1">
+          <label>Betreff-Vorlage</label>
+          <input type="text" name="email_subject_template" placeholder="Neue Voicemail von {caller}" value="Neue Voicemail von {caller}">
+          <span class="helper">Platzhalter: {caller}</span>
+        </div>
+
+      <details><summary>Erweiterte Verbindungseinstellungen</summary><div class="form-grid">
+<div class="form-group">
+          <label>Anzeigename</label>
+          <input type="text" name="sip_display_name" placeholder="Anrufbeantworter">
         </div>
         <div class="form-group">
           <label>Proxy-Server</label>
@@ -650,7 +382,7 @@
         <div class="form-group" style="grid-column:1/-1">
           <label>Öffentliche IP (manuell)</label>
           <input type="text" name="public_ip" placeholder="z.B. 203.0.113.10 — leer lassen für STUN oder Auto-Erkennung">
-          <small style="color:var(--text-muted,#888)">Wenn der Server hinter NAT ist, hier die öffentliche IP eintragen <b>oder</b> STUN aktivieren.</small>
+          <small >Wenn der Server hinter NAT ist, hier die öffentliche IP eintragen <b>oder</b> STUN aktivieren.</small>
         </div>
         <div class="form-group" style="align-self:end">
           <label>
@@ -689,64 +421,26 @@
           <input type="number" name="outbound_port" placeholder="5060" value="5060">
         </div>
 
-        <div class="section-title">Anrufbeantworter</div>
-        <div class="form-group">
-          <label>Ansage-Datei</label>
-          <select name="greeting_file" id="lf-greeting-file">
-            <option value="">– keine –</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Aufnahme aktiviert</label>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
-            <input type="checkbox" name="recording_enabled" id="lf-recording-enabled" checked>
-            Ansage aufnehmen (deaktivieren = nur Ansage, kein Piepton/Aufnahme)
-          </label>
-        </div>
-        <div class="form-group">
-          <label>Klingelwartezeit (s)</label>
-          <input type="number" name="ring_timeout" placeholder="30" value="30">
-        </div>
-        <div class="form-group">
-          <label>Max. Aufnahmedauer (s)</label>
-          <input type="number" name="max_recording_duration" placeholder="120" value="120">
-        </div>
-        <div class="form-group">
-          <label>Stille-Timeout (s)</label>
-          <input type="number" name="silence_timeout" placeholder="5" value="5">
-        </div>
-
-        <div class="section-title">E-Mail Benachrichtigung</div>
-        <div class="form-group" style="grid-column: 1 / -1">
-          <label>Empfänger (email_to)</label>
-          <textarea name="email_to" placeholder="foo@example.com, bar@example.com"></textarea>
-          <span class="helper">Kommagetrennte E-Mail-Adressen – jeder Empfänger erhält eine separate E-Mail.</span>
-        </div>
-        <div class="form-group" style="grid-column: 1 / -1">
-          <label>Betreff-Vorlage</label>
-          <input type="text" name="email_subject_template" placeholder="Neue Voicemail von {caller}" value="Neue Voicemail von {caller}">
-          <span class="helper">Platzhalter: {caller}</span>
-        </div>
-
-      </div><!-- /form-grid -->
+        </div></details>
+</div><!-- /form-grid -->
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">💾 Speichern</button>
-        <button type="button" class="btn btn-ghost" id="lf-restart-btn" onclick="restartLineCurrent()" style="display:none">🔄 Leitung neu verbinden</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <button type="button" class="btn" id="lf-restart-btn" onclick="restartLineCurrent()" style="display:none">Leitung neu verbinden</button>
         <span id="line-form-msg" class="form-msg"></span>
       </div>
     </form>
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <script>
 'use strict';
 
-// ── Utilities ──────────────────────────────────────────────────────────────────
-
-function $(id) { return document.getElementById(id); }
+const $ = id => document.getElementById(id);
+const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function showToast(msg, type = 'ok') {
   const t = $('toast');
@@ -763,58 +457,42 @@ async function api(method, url, body) {
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(url, opts);
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(txt || res.statusText);
-  }
+  if (!res.ok) throw new Error((await res.text()) || res.statusText);
   return res.json();
 }
 
-function fmtDate(iso) {
-  if (!iso) return '–';
-  const d = new Date(iso + (iso.endsWith('Z') ? '' : 'Z'));
-  return d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
+const parseDate = iso => new Date(iso + (iso.endsWith('Z') ? '' : 'Z'));
+const fmtClock = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmtSize = b => b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+function dayLabel(d) {
+  const days = Math.round((new Date().setHours(0,0,0,0) - new Date(d).setHours(0,0,0,0)) / 864e5);
+  if (days === 0) return 'Heute';
+  if (days === 1) return 'Gestern';
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function fmtDuration(s) {
-  if (s == null) return '–';
-  const m = Math.floor(s / 60), sec = Math.round(s % 60);
-  return m + ':' + String(sec).padStart(2, '0');
-}
-
-function fmtSize(b) {
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
-  return (b / 1048576).toFixed(1) + ' MB';
-}
-
-function esc(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function togglePw(inputId, btn) {
+function togglePw(inputId) {
   const inp = $(inputId);
-  if (!inp) return;
-  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
-  else { inp.type = 'password'; btn.textContent = '👁'; }
+  inp.type = inp.type === 'password' ? 'text' : 'password';
 }
 
-// ── Tab navigation ─────────────────────────────────────────────────────────────
+// Theme: follow the device until the user chooses otherwise
+function toggleTheme() {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  localStorage.setItem('theme', root.dataset.theme);
+}
 
-document.querySelectorAll('nav button').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    $('tab-' + btn.dataset.tab).classList.add('active');
-    if (btn.dataset.tab === 'greetings') loadGreetings();
-    if (btn.dataset.tab === 'settings') loadSettings();
-    if (btn.dataset.tab === 'lines') loadLines();
-    if (btn.dataset.tab === 'dashboard') { loadCalls(); pollStatus(); }
-  });
-});
+document.querySelectorAll('nav button').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+  window.scrollTo(0, 0);
+  ({ greetings: loadGreetings, settings: loadSettings, lines: loadLines,
+     dashboard: () => { loadCalls(); pollStatus(); } })[btn.dataset.tab]();
+}));
 
-// ── SIP Status polling ─────────────────────────────────────────────────────────
+// ── Line status ──────────────────────────────────────────────────────────────
 
 let _lineStatuses = {};
 
@@ -822,185 +500,231 @@ async function pollStatus() {
   try {
     const s = await api('GET', '/api/status');
     _lineStatuses = s.lines || {};
-    const dot = $('sip-dot');
-    const label = $('sip-label');
-    const statLines = $('stat-lines');
-
-    const total = s.lines_total || 0;
-    const reg = s.lines_registered || 0;
-
-    if (s.registered) {
-      dot.className = 'status-dot connected';
-      label.textContent = `${reg}/${total} Leitungen verbunden`;
-    } else {
-      dot.className = 'status-dot';
-      label.textContent = total === 0 ? 'Keine Leitungen konfiguriert' : `0/${total} verbunden`;
-    }
-    if (statLines) {
-      statLines.textContent = `${reg}/${total}`;
-      statLines.style.color = reg > 0 ? 'var(--success)' : 'var(--danger)';
-    }
-
-    renderLineStatusCards();
+    const total = s.lines_total || 0, reg = s.lines_registered || 0;
+    $('sip-dot').className = 'status-dot' + (total && reg === total ? ' connected' : '');
+    $('sip-label').textContent = !total ? 'Keine Leitung' : reg === total ? 'Erreichbar' : reg ? `${reg} von ${total} erreichbar` : 'Nicht erreichbar';
+    renderLineStrip();
   } catch (e) {
     $('sip-dot').className = 'status-dot';
-    $('sip-label').textContent = 'API nicht erreichbar';
+    $('sip-label').textContent = 'App nicht erreichbar';
   }
 }
-setInterval(pollStatus, 10000);
-pollStatus();
 
-function renderLineStatusCards() {
-  const grid = $('line-status-grid');
-  if (!grid) return;
+function renderLineStrip() {
   const entries = Object.entries(_lineStatuses);
-  if (!entries.length) {
-    grid.innerHTML = '<div style="color:var(--text-dim);font-size:13px;padding:8px 0">Keine Leitungen konfiguriert. Legen Sie in der Leitungen-Ansicht Leitungen an.</div>';
-    return;
-  }
-  grid.innerHTML = entries.map(([lid, s]) => `
-    <div class="line-status-card ${s.registered ? 'registered' : ''}">
-      <div class="lsc-header">
-        <div class="status-dot ${s.registered ? 'connected' : ''}"></div>
-        <div class="lsc-name">${esc(s.name || 'Leitung ' + lid)}</div>
-        <span class="badge ${s.registered ? 'badge-green' : 'badge-red'}">${s.registered ? 'Online' : 'Offline'}</span>
-      </div>
-      <div class="lsc-info">
-        ${s.username ? esc(s.username) + (s.server ? '@' + esc(s.server) : '') : '–'}
-        ${s.error ? '<br><span style="color:var(--danger);font-size:11px">' + esc(s.error) + '</span>' : ''}
-      </div>
-      <div class="lsc-actions">
-        <button class="btn btn-ghost btn-sm" onclick="restartSipLine(${lid})">🔄 Neu verbinden</button>
-      </div>
-    </div>
-  `).join('');
+  $('line-status-grid').innerHTML = entries.length ? entries.map(([lid, s]) => `
+    <div class="line-row ${s.registered ? '' : 'down'}">
+      <span class="status-dot ${s.registered ? 'connected' : ''}"></span>
+      <div class="who"><b>${esc(s.name || 'Leitung ' + lid)}</b>
+        <small>${s.registered ? 'Nimmt Anrufe an' : esc(s.error || 'Verbindet …')}</small></div>
+      <button class="btn btn-quiet" onclick="restartSipLine(${Number(lid)})">${icon('refresh')}Neu verbinden</button>
+    </div>`).join('')
+    : '<div class="line-row down"><div class="who"><b>Noch keine Leitung</b><small>Lege unter „Leitungen“ deinen SIP-Zugang an.</small></div></div>';
 }
 
 async function restartSipLine(lineId) {
   try {
     await api('POST', `/api/lines/${lineId}/restart`);
-    showToast(`Leitung ${lineId} wird neu verbunden…`, 'ok');
+    showToast('Leitung wird neu verbunden …');
     setTimeout(pollStatus, 3000);
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
+  } catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 }
 
-async function restartAllSip() {
-  try {
-    await api('POST', '/api/sip/restart');
-    showToast('Alle Leitungen werden neu verbunden…', 'ok');
-    setTimeout(pollStatus, 3000);
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
-}
+// ── Messages ─────────────────────────────────────────────────────────────────
 
-// ── Calls ──────────────────────────────────────────────────────────────────────
-
-let allCalls = [];
-let _knownLines = [];
+let allCalls = [], _lineFilter = '', _rendered = '';
+const BARS = 56;
+const audio = new Audio();
+let playingId = null;
+const peaks = {};
+const heard = new Set(JSON.parse(localStorage.getItem('heard') || '[]'));
+const callKey = c => c.id + '@' + c.timestamp;   // ids are reused after "delete all"
 
 async function loadCalls() {
   try {
     allCalls = await api('GET', '/api/calls?limit=100');
-    updateLineFilter();
     renderCalls();
-    updateStats();
-  } catch(e) {
-    showToast('Fehler beim Laden der Anrufe: ' + e.message, 'err');
-  }
-}
-
-function updateLineFilter() {
-  const sel = $('line-filter');
-  if (!sel) return;
-  const current = sel.value;
-  // Collect unique lines from calls
-  const lineMap = {};
-  for (const c of allCalls) {
-    if (c.line_id != null) lineMap[c.line_id] = c.line_name || ('Leitung ' + c.line_id);
-  }
-  const opts = ['<option value="">Alle Leitungen</option>'];
-  for (const [id, name] of Object.entries(lineMap)) {
-    opts.push(`<option value="${id}" ${String(id) === current ? 'selected' : ''}>${esc(name)}</option>`);
-  }
-  sel.innerHTML = opts.join('');
+  } catch (e) { showToast('Anrufe konnten nicht geladen werden: ' + e.message, 'err'); }
 }
 
 function renderCalls() {
-  const sel = $('line-filter');
-  const filterLine = sel ? sel.value : '';
-  const filtered = filterLine
-    ? allCalls.filter(c => String(c.line_id) === filterLine)
-    : allCalls;
+  const lines = new Map(allCalls.filter(c => c.line_id != null).map(c => [String(c.line_id), c.line_name || 'Leitung ' + c.line_id]));
+  if (_lineFilter && !lines.has(_lineFilter)) _lineFilter = '';
+  const state = JSON.stringify([allCalls, _lineFilter, new Date().toDateString()]);
+  if (state === _rendered) return;               // keep the list still while nothing changed
+  _rendered = state;
 
-  const tbody = $('calls-body');
-  if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="icon">📭</div><p>Keine Anrufe vorhanden</p></div></td></tr>';
+  $('line-filter').innerHTML = lines.size < 2 ? '' : [['', 'Alle'], ...lines].map(([id, name]) =>
+    `<button class="chip ${id === _lineFilter ? 'on' : ''}" data-line="${esc(id)}">${esc(name)}</button>`).join('');
+
+  const shown = allCalls.filter(c => !_lineFilter || String(c.line_id) === _lineFilter);
+  $('delete-all').hidden = !allCalls.length;
+  if (!shown.length) {
+    $('calls-body').innerHTML = '<div class="empty-state"><strong>Keine Nachrichten</strong>Wenn jemand anruft, erscheint die Nachricht hier.</div>';
+    updateCount();
     return;
   }
-  tbody.innerHTML = filtered.map(c => `
-    <tr>
-      <td style="color:var(--text-dim)">${c.id}</td>
-      <td><strong>${esc(c.caller_id)}</strong></td>
-      <td>
-        ${c.line_name
-          ? `<span class="badge badge-blue">${esc(c.line_name)}</span>`
-          : '<span class="badge badge-dim">–</span>'}
-      </td>
-      <td>${fmtDate(c.timestamp)}</td>
-      <td>${fmtDuration(c.duration)}</td>
-      <td>
-        ${c.has_recording
-          ? `<audio controls src="/api/calls/${c.id}/recording" style="width:180px;height:28px"></audio>`
-          : '<span class="badge badge-dim">Keine</span>'}
-      </td>
-      <td>
-        ${c.email_sent
-          ? '<span class="badge badge-green">✓ Gesendet</span>'
-          : c.email_error
-            ? `<span class="badge badge-red" title="${esc(c.email_error)}">✗ Fehler</span>`
-            : '<span class="badge badge-dim">–</span>'}
-      </td>
-      <td>
-        <button class="btn btn-danger btn-sm" onclick="deleteCall(${c.id})" title="Anruf l&ouml;schen">&#x2297;</button>
-        ${c.has_recording ? `<a class="btn btn-ghost btn-sm" href="/api/calls/${c.id}/recording" download>⬇</a>` : ''}
-      </td>
-    </tr>
-  `).join('');
+  let day = '';
+  $('calls-body').innerHTML = shown.map(c => {
+    const d = parseDate(c.timestamp);
+    const head = dayLabel(d) === day ? '' : `<h2 class="day">${day = dayLabel(d)}</h2>`;
+    const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const who = c.caller_id === 'unknown' ? 'Unbekannt' : c.caller_id;
+    const error = (c.email_error || '').replace(/^Failed: /, '');
+    const mail = c.email_sent ? (error ? `<span class="bad">Nicht zugestellt an ${esc(error)}</span>` : 'Per Mail verschickt')
+      : c.email_error ? `<span class="bad">Mail nicht verschickt: ${esc(error)}</span>` : 'Keine Mail';
+    const meta = [lines.size > 1 ? esc(c.line_name) : '', mail].filter(Boolean).join(', ');
+    const dialable = /^\+?\d{3,}$/.test(c.caller_id);
+    const actions = `${dialable ? `<a class="btn btn-quiet" href="tel:${esc(c.caller_id)}">${icon('phone')}Zurückrufen</a>` : ''}
+      ${c.has_recording ? `<a class="btn btn-quiet btn-icon" href="/api/calls/${c.id}/recording" download aria-label="Aufnahme herunterladen" title="Herunterladen">${icon('down')}</a>` : ''}
+      <button class="btn btn-quiet btn-icon danger" data-delete="${c.id}" aria-label="Anruf löschen" title="Löschen">${icon('trash')}</button>`;
+    if (!c.has_recording) return head + `<article class="msg silent">
+      <span class="caller">${esc(who)}</span><span class="meta">keine Nachricht hinterlassen</span>
+      <span class="when">${time}</span>${actions}</article>`;
+    return head + `<article class="msg" data-id="${c.id}">
+      <div class="msg-top">${heard.has(callKey(c)) ? '' : '<span class="new-dot" title="Noch nicht angehört"></span>'}
+        <span class="caller">${esc(who)}</span><span class="when">${time}</span></div>
+      <div class="player">
+        <button class="play" data-play="${c.id}" aria-label="Abspielen">${icon('play')}</button>
+        <div class="wave" role="slider" tabindex="0" aria-label="Position in der Nachricht" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${'<i></i>'.repeat(BARS)}</div>
+        <span class="clock"></span>
+      </div>
+      <div class="msg-foot"><span class="meta">${meta}</span>${actions}</div></article>`;
+  }).join('');
+  updateCount();
+  document.querySelectorAll('.msg[data-id]').forEach(el => { paint(el); waveObserver.observe(el); });
 }
 
-function updateStats() {
-  $('stat-total').textContent = allCalls.length;
-  $('stat-recordings').textContent = allCalls.filter(c => c.has_recording).length;
-  $('stat-emails').textContent = allCalls.filter(c => c.email_sent).length;
+function updateCount() {
+  const n = allCalls.filter(c => c.has_recording && !heard.has(callKey(c))).length;
+  $('new-count').textContent = n ? `${n} neu` : '';
+  document.title = (n ? `(${n}) ` : '') + 'Anrufbeantworter';
 }
+
+// Waveform: decode the real recording once it scrolls into view
+const waveObserver = new IntersectionObserver(entries => entries.forEach(async entry => {
+  if (!entry.isIntersecting) return;
+  waveObserver.unobserve(entry.target);
+  const id = Number(entry.target.dataset.id), call = allCalls.find(c => c.id === id);
+  if (!call) return;
+  const key = callKey(call);
+  if (!peaks[key]) {
+    try {
+      const data = await (await fetch(`/api/calls/${id}/recording`)).arrayBuffer();
+      const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
+      const samples = buffer.getChannelData(0), step = Math.floor(samples.length / BARS) || 1;
+      const values = Array.from({ length: BARS }, (_, i) => {
+        let max = 0;
+        for (let j = i * step; j < (i + 1) * step && j < samples.length; j++) max = Math.max(max, Math.abs(samples[j]));
+        return max;
+      });
+      const top = Math.max(...values) || 1;
+      peaks[key] = { bars: values.map(v => Math.max(.1, v / top)), seconds: buffer.duration };
+    } catch (e) { return; }                       // the player works without a waveform
+  }
+  paint(entry.target);
+}), { rootMargin: '200px' });
+
+function paint(el) {
+  const id = Number(el.dataset.id), call = allCalls.find(c => c.id === id);
+  if (!call) return;
+  const wave = peaks[callKey(call)];
+  const current = id === playingId;
+  const length = current && isFinite(audio.duration) ? audio.duration : wave ? wave.seconds : 0;
+  const pos = current && length ? audio.currentTime / length : 0;
+  el.querySelectorAll('.wave i').forEach((bar, i) => {
+    if (wave) bar.style.height = wave.bars[i] * 100 + '%';
+    bar.classList.toggle('done', i / BARS < pos);
+  });
+  el.querySelector('.wave').setAttribute('aria-valuenow', Math.round(pos * 100));
+  el.querySelector('.clock').textContent = length ? fmtClock(current && audio.currentTime ? audio.currentTime : length) : '';
+  const playing = current && !audio.paused;
+  const button = el.querySelector('.play');
+  if (button.dataset.state !== String(playing)) {
+    button.dataset.state = playing;
+    button.innerHTML = icon(playing ? 'pause' : 'play');
+    button.setAttribute('aria-label', playing ? 'Anhalten' : 'Abspielen');
+  }
+}
+const paintAll = () => document.querySelectorAll('.msg[data-id]').forEach(paint);
+['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata'].forEach(ev => audio.addEventListener(ev, paintAll));
+
+function load(id) {
+  if (playingId === id) return;
+  playingId = id;
+  audio.src = `/api/calls/${id}/recording`;
+}
+function play(id) {
+  load(id);
+  if (!audio.paused) return audio.pause();
+  audio.play().then(() => {
+    const call = allCalls.find(c => c.id === id);
+    heard.add(callKey(call));
+    localStorage.setItem('heard', JSON.stringify([...heard].slice(-500)));
+    document.querySelector(`.msg[data-id="${id}"] .new-dot`)?.remove();
+    updateCount();
+  }).catch(() => showToast('Die Aufnahme kann nicht abgespielt werden.', 'err'));
+}
+function seek(id, fraction) {
+  load(id);
+  const go = () => { audio.currentTime = Math.min(1, Math.max(0, fraction)) * audio.duration; };
+  isFinite(audio.duration) ? go() : audio.addEventListener('loadedmetadata', go, { once: true });
+}
+
+$('calls-body').addEventListener('click', e => {
+  const del = e.target.closest('[data-delete]'), button = e.target.closest('[data-play]'), wave = e.target.closest('.wave');
+  if (del) return deleteCall(Number(del.dataset.delete));
+  if (button) {
+    const id = Number(button.dataset.play);
+    if (id !== playingId) audio.pause();
+    return play(id);
+  }
+  if (wave) {
+    const box = wave.getBoundingClientRect(), id = Number(wave.closest('.msg').dataset.id);
+    seek(id, (e.clientX - box.left) / box.width);
+    if (audio.paused) play(id);
+  }
+});
+$('calls-body').addEventListener('keydown', e => {
+  const wave = e.target.closest('.wave');
+  if (!wave || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const id = Number(wave.closest('.msg').dataset.id);
+  const now = id === playingId ? audio.currentTime / (audio.duration || 1) : 0;
+  seek(id, now + (e.key === 'ArrowRight' ? .1 : -.1));
+});
+$('line-filter').addEventListener('click', e => {
+  const chip = e.target.closest('[data-line]');
+  if (chip) { _lineFilter = chip.dataset.line; renderCalls(); }
+});
+
+function stopAudio() { audio.pause(); audio.removeAttribute('src'); playingId = null; }
 
 async function deleteCall(id) {
   if (!confirm('Anruf und Aufnahme löschen?')) return;
   try {
+    if (id === playingId) stopAudio();
     await api('DELETE', '/api/calls/' + id);
-    showToast('Anruf gelöscht.', 'ok');
+    showToast('Anruf gelöscht.');
     loadCalls();
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
+  } catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 }
 
 async function deleteAllCalls() {
-  if (!confirm('Alle Anrufe und Aufnahmen löschen? Dies kann nicht rückgängig gemacht werden.')) return;
+  if (!confirm('Alle Anrufe und Aufnahmen löschen? Das lässt sich nicht rückgängig machen.')) return;
   try {
+    stopAudio();
     const r = await api('DELETE', '/api/calls');
-    showToast(`${r.count} Anruf${r.count !== 1 ? 'e' : ''} gelöscht.`, 'ok');
+    heard.clear(); localStorage.removeItem('heard');
+    showToast(r.count === 1 ? '1 Anruf gelöscht.' : `${r.count} Anrufe gelöscht.`);
     loadCalls();
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
+  } catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 }
 
-loadCalls();
+setInterval(pollStatus, 10000);
 setInterval(loadCalls, 30000);
+pollStatus();
+loadCalls();
 
 // ── Settings ───────────────────────────────────────────────────────────────────
 
@@ -1047,7 +771,7 @@ async function saveSettings(event) {
   }
 }
 
-// ── Lines ──────────────────────────────────────────────────────────────────────
+// ── Lines ────────────────────────────────────────────────────────────────────
 
 let _lines = [];
 let _currentLineId = null;
@@ -1055,58 +779,34 @@ let _currentLineId = null;
 async function loadLines() {
   try {
     _lines = await api('GET', '/api/lines');
+    await pollStatus();
     renderLines();
-  } catch(e) {
-    showToast('Fehler beim Laden der Leitungen: ' + e.message, 'err');
-  }
+  } catch (e) { showToast('Leitungen konnten nicht geladen werden: ' + e.message, 'err'); }
 }
 
 function renderLines() {
-  const container = $('lines-list');
-  if (!_lines.length) {
-    container.innerHTML = '<div class="empty-state"><div class="icon">📡</div><p>Noch keine Leitungen konfiguriert.</p><p style="margin-top:8px"><button class="btn btn-primary" onclick="openNewLineModal()">Erste Leitung anlegen</button></p></div>';
-    return;
-  }
-  const statuses = _lineStatuses;
-  container.innerHTML = _lines.map(line => {
-    const st = statuses[line.id] || {};
-    const reg = st.registered;
-    return `
-      <div class="line-card" id="lcard-${line.id}">
-        <div class="line-card-header" onclick="toggleLineCard(${line.id})">
-          <div class="status-dot ${reg ? 'connected' : ''}"></div>
-          <div class="line-card-title">${esc(line.name)}</div>
-          <div class="line-card-meta">${line.sip_username ? esc(line.sip_username) + '@' + esc(line.sip_domain) : 'nicht konfiguriert'}</div>
-          <span class="badge ${reg ? 'badge-green' : (line.enabled ? 'badge-red' : 'badge-dim')}" style="margin-left:8px">
-            ${reg ? 'Online' : (line.enabled ? 'Offline' : 'Deaktiviert')}
-          </span>
-          <div class="line-card-actions" onclick="event.stopPropagation()">
-            <button class="btn btn-ghost btn-sm" onclick="openEditLineModal(${line.id})">✏️ Bearbeiten</button>
-            <button class="btn btn-ghost btn-sm" onclick="restartSipLine(${line.id})">🔄</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteLine(${line.id})">🗑</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function toggleLineCard(id) {
-  // currently just opens the edit modal for simplicity
-  openEditLineModal(id);
+  $('lines-list').innerHTML = !_lines.length
+    ? '<div class="empty-state"><strong>Noch keine Leitung</strong>Mit deinen SIP-Zugangsdaten nimmt der Anrufbeantworter Anrufe an.<br><button class="btn btn-primary" onclick="openNewLineModal()">Erste Leitung anlegen</button></div>'
+    : _lines.map(line => {
+      const online = (_lineStatuses[line.id] || {}).registered;
+      return `<div class="row">
+        <div class="who"><b>${esc(line.name)}</b><small>${line.sip_username ? esc(line.sip_username) + '@' + esc(line.sip_domain) : 'Noch nicht eingerichtet'}</small></div>
+        <span class="pill ${online ? 'ok' : line.enabled ? 'bad' : ''}">${online ? 'Online' : line.enabled ? 'Offline' : 'Aus'}</span>
+        <button class="btn" onclick="openEditLineModal(${line.id})">${icon('edit')}Bearbeiten</button>
+        <button class="btn btn-quiet btn-icon" onclick="restartSipLine(${line.id})" aria-label="Neu verbinden" title="Neu verbinden">${icon('refresh')}</button>
+        <button class="btn btn-quiet btn-icon danger" onclick="deleteLine(${line.id})" aria-label="Leitung löschen" title="Löschen">${icon('trash')}</button>
+      </div>`;
+    }).join('');
 }
 
 async function deleteLine(id) {
   const line = _lines.find(l => l.id === id);
-  if (!confirm(`Leitung "${line ? line.name : id}" wirklich löschen?`)) return;
+  if (!confirm(`Leitung „${line ? line.name : id}“ wirklich löschen?`)) return;
   try {
     await api('DELETE', `/api/lines/${id}`);
-    showToast('Leitung gelöscht.', 'ok');
-    await loadLines();
-    await pollStatus();
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
+    showToast('Leitung gelöscht.');
+    loadLines();
+  } catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 }
 
 // ── Line modal ─────────────────────────────────────────────────────────────────
@@ -1235,30 +935,27 @@ async function restartLineCurrent() {
   }
 }
 
-// ── Greetings ──────────────────────────────────────────────────────────────────
+// ── Greetings ────────────────────────────────────────────────────────────────
 
 async function loadGreetings() {
   try {
-    const files = await api('GET', '/api/greetings');
-    const list = $('greetings-list');
-    if (!files.length) {
-      list.innerHTML = '<div class="empty-state"><div class="icon">🎙️</div><p>Noch keine Ansagen hochgeladen</p></div>';
-      return;
-    }
-    list.innerHTML = files.map(f => `
-      <div class="greeting-item">
-        <span class="fname">${esc(f.name)}</span>
-        <span class="fsize">${fmtSize(f.size)}</span>
-        <div class="actions">
-          <audio controls src="/api/greetings/play/${encodeURIComponent(f.name)}" style="height:28px;width:150px"></audio>
-          <button class="btn btn-danger btn-sm" onclick="deleteGreeting('${esc(f.name)}')">🗑</button>
-        </div>
-      </div>
-    `).join('');
-  } catch(e) {
-    showToast('Fehler: ' + e.message, 'err');
-  }
+    const [files, lines] = await Promise.all([api('GET', '/api/greetings'), api('GET', '/api/lines')]);
+    $('greetings-list').innerHTML = !files.length
+      ? '<div class="empty-state"><strong>Noch keine Ansage</strong>Lade oben eine Audiodatei hoch und wähle sie in der Leitung aus.</div>'
+      : files.map(f => {
+        const used = lines.filter(l => l.greeting_file === f.path).map(l => l.name);
+        return `<div class="row">
+          <div class="who"><b>${esc(f.name)}</b><small>${used.length ? 'Läuft auf ' + esc(used.join(', ')) : 'Nicht verwendet'}, ${fmtSize(f.size)}</small></div>
+          ${/\.(wav|mp3)$/i.test(f.name) ? `<audio controls preload="none" src="/api/greetings/play/${encodeURIComponent(f.name)}"></audio>` : ''}
+          <button class="btn btn-quiet btn-icon danger" data-greeting="${esc(f.name)}" aria-label="Ansage löschen" title="Löschen">${icon('trash')}</button>
+        </div>`;
+      }).join('');
+  } catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 }
+$('greetings-list').addEventListener('click', e => {
+  const button = e.target.closest('[data-greeting]');
+  if (button) deleteGreeting(button.dataset.greeting);
+});
 
 async function uploadGreeting(input) {
   const file = input.files[0];
@@ -1317,6 +1014,5 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeLineModal();
 });
 </script>
-
 </body>
 </html>
