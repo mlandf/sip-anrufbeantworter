@@ -79,17 +79,22 @@ git clone https://github.com/mlandf/sip-anrufbeantworter.git
 cd sip-anrufbeantworter
 ```
 
-### 2. Build and start the container
+### 2. Start the container
+
+The image is published to the GitHub Container Registry for `linux/amd64` and `linux/arm64`, so nothing has to be built locally:
 
 ```bash
-docker-compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-The first build takes ≈ 1–2 minutes. After that, start without `--build` unless you changed the code:
+To update later:
 
 ```bash
-docker-compose up -d
+git pull && docker compose pull && docker compose up -d
 ```
+
+To build from your own source instead: `docker compose up -d --build`.
 
 The web UI becomes available at:
 

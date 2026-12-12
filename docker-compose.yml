@@ -1,6 +1,8 @@
 services:
   sip-anrufbeantworter:
-    build: .
+    # Published by .github/workflows/docker.yml
+    image: ghcr.io/mlandf/sip-anrufbeantworter:latest
+    build: .   # only used with "docker compose up -d --build"
     container_name: sip_anrufbeantworter
     restart: unless-stopped
     ports:
