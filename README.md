@@ -6,6 +6,14 @@ A self-hosted SIP answering machine running in Docker. It registers with any SIP
 
 ---
 
+## Screenshots
+
+<img src="docs/screenshots/nachrichten.png" alt="Message list on a desktop" width="68%"> <img src="docs/screenshots/handy.png" alt="Message list on a phone" width="24%">
+
+*Demo data.*
+
+---
+
 ## What it does
 
 1. **Multi-line SIP registration** – manages N independent SIP connections concurrently, each with its own credentials, greeting, and recipient list. Each line runs in its own background thread and reconnects automatically on failure.
@@ -15,7 +23,7 @@ A self-hosted SIP answering machine running in Docker. It registers with any SIP
 5. **Email notification** – sends individual HTML emails (one per recipient) with caller info and WAV attachment. Recipients are configured per line.
 6. **Call log** – every call is persisted in SQLite with the originating line stored alongside caller data.
 7. **Health endpoint** – `GET /health` returns 200 when at least one line is registered; 503 otherwise — suitable for Uptime Kuma.
-8. **Web UI** – a responsive dark-themed SPA at `http://localhost:8107` with Dashboard, Leitungen, Einstellungen, and Ansagen tabs.
+8. **Web UI** – a responsive single-page app at `http://localhost:8107` (light and dark) with Nachrichten, Leitungen, Ansagen, and E-Mail views.
 
 ---
 
@@ -42,7 +50,7 @@ app/
 │   ├── health.py        GET /health — Uptime Kuma endpoint
 │   └── audio.py         GET/POST/DELETE /api/greetings, file upload, stream
 └── static/
-    └── index.html       SPA – Dashboard, Leitungen, Einstellungen, Ansagen tabs
+    └── index.html       SPA – Nachrichten, Leitungen, Ansagen, E-Mail views
 ```
 
 **Technology stack**
@@ -91,7 +99,7 @@ http://localhost:8107
 
 ### 3. Configure SMTP (global)
 
-Open the **Einstellungen** tab and fill in your SMTP credentials. These are shared by all lines.
+Open the **E-Mail** view and fill in your SMTP credentials. These are shared by all lines.
 
 ### 4. Add SIP lines
 
@@ -286,7 +294,7 @@ pyVoIP delivers and expects raw PCM audio:
 
 ### A line shows "Offline" after saving
 - Check credentials in the **Leitungen** tab for that line.
-- Click **Neu verbinden** on the line card in the Dashboard.
+- Click **Neu verbinden** next to the line in the Nachrichten view.
 - View logs: `docker-compose logs -f`
 
 ### No audio in recordings
@@ -298,7 +306,7 @@ pyVoIP delivers and expects raw PCM audio:
 Some SIP providers use Voice Activity Detection (VAD) and suppress RTP packets during silence. The container sends `a=silenceSupp:off` in the SDP answer to request continuous packet delivery, but not all providers honour it. If you experience gaps, this is a provider-side behaviour and cannot be fully controlled from the client. The recording engine fills suppressed intervals with silence automatically.
 
 ### Emails not sending
-- Check SMTP settings in the **Einstellungen** tab.
+- Check SMTP settings in the **E-Mail** view.
 - For Gmail: use an App Password and port 587 with STARTTLS.
 - For port 465: set `smtp_use_ssl=true`, `smtp_use_tls=false`.
 - Check the call log for the `email_error` field.
